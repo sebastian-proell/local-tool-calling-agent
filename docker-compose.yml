@@ -1,0 +1,38 @@
+# Base setup: runs CPU-only, no NVIDIA Container Toolkit required.
+# For GPU acceleration, additionally apply docker-compose.gpu.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: local-tool-calling-agent-app
+    ports:
+      - "8501:8501"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app/src
+    volumes:
+      # Mount the whole package (code + knowledge_base resources) for live development
+      - ./src:/app/src
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  ollama_data:
